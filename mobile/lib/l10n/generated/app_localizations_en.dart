@@ -2476,6 +2476,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageRemainingAllowanceLabel => 'Remaining Storage';
 
   @override
+  String get storageUsagePercentLabel => 'Usage';
+
+  @override
+  String get storageLimitReachedTitle => 'Storage Limit Reached!';
+
+  @override
+  String get storageLimitReachedMessage =>
+      'You have reached your storage limit. You cannot upload additional documents until you free up space or upgrade your storage.';
+
+  @override
+  String get storageUpgradeButton => 'Upgrade Storage';
+
+  @override
+  String get storageLimitBannerDismissTooltip => 'Dismiss';
+
+  @override
   String get storageNoActiveAddonsMessage => 'No active storage add-ons.';
 
   @override

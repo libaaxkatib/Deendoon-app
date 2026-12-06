@@ -10,6 +10,8 @@ import '../../../../core/widgets/retry_section.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/domain/auth_state.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../subscription/presentation/providers/subscription_providers.dart';
+import '../../../subscription/presentation/widgets/storage_limit_feedback.dart';
 import '../../data/attachment_repository.dart';
 import '../../domain/attachment.dart';
 import '../providers/attachment_providers.dart';
@@ -58,7 +60,12 @@ class _AttachmentsScreenState extends ConsumerState<AttachmentsScreen> {
             fileName: file.name,
           );
       ref.invalidate(attachmentsProvider(widget.entityPathPrefix));
+      // Usage changed — keep the storage figures (and the limit banner) current.
+      ref.invalidate(subscriptionStorageProvider);
     } on ApiException catch (e) {
+      // A storage-limit refusal gets the friendly message + Upgrade Storage
+      // action instead of the raw server text.
+      if (!mounted || showStorageLimitFeedback(context, ref, e)) return;
       setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _isUploading = false);

@@ -11,11 +11,11 @@ import '../providers/document_detail_providers.dart';
 import 'document_type_icon.dart';
 
 /// §8.1 Storage Usage card: "a progress bar and a used/total label."
-/// Loads and errors independently of the document list above it. Two
-/// real backend caveats surfaced honestly rather than silently absorbed:
-/// `used_bytes` excludes Invoice file sizes (a confirmed backend gap),
-/// and `total_bytes` is a single hardcoded env-configurable default (10
-/// GiB), not a real per-tenant quota.
+/// Loads and errors independently of the document list above it.
+/// `used_bytes` counts every stored file (invoices and the logo included)
+/// and `total_bytes` is the business's real allowance — its plan's base
+/// storage plus active Storage Add-ons, the same figure the Storage screen
+/// shows and the backend's upload gate enforces.
 class StorageUsageCard extends ConsumerWidget {
   const StorageUsageCard({super.key});
 

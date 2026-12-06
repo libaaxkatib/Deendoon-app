@@ -12,6 +12,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../attachments/presentation/providers/attachment_providers.dart';
 import '../../../auth/domain/auth_state.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../subscription/presentation/widgets/storage_limit_feedback.dart';
 import '../../domain/support_ticket.dart';
 import '../../domain/ticket_attachment.dart';
 import '../../domain/ticket_message.dart';
@@ -81,6 +82,7 @@ class _SupportTicketDetailScreenState
             fileName: file.name,
           );
     } on ApiException catch (e) {
+      if (mounted && showStorageLimitFeedback(context, ref, e)) return;
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _isUploading = false);

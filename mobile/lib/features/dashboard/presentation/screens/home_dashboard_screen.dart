@@ -6,6 +6,8 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/theme_toggle_button.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../notifications/presentation/widgets/notification_bell_button.dart';
+import '../../../subscription/presentation/providers/subscription_providers.dart';
+import '../../../subscription/presentation/widgets/storage_limit_banner.dart';
 import '../providers/dashboard_providers.dart';
 import '../widgets/business_health_card.dart';
 import '../widgets/dashboard_greeting.dart';
@@ -44,10 +46,15 @@ class HomeDashboardScreen extends ConsumerWidget {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () => refreshDashboard(ref),
+        onRefresh: () {
+          ref.invalidate(subscriptionStorageProvider);
+          return refreshDashboard(ref);
+        },
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
           children: [
+            // Shown only while the storage allowance is 100% used.
+            const StorageLimitBanner(),
             const BusinessHealthCard(),
             const SizedBox(height: 3),
             const KpiGrid(),

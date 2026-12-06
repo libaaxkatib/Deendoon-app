@@ -12,6 +12,7 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/retry_section.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../subscription/presentation/widgets/storage_limit_feedback.dart';
 import '../../data/business_profile_repository.dart';
 import '../../domain/business_profile.dart';
 import '../providers/business_profile_providers.dart';
@@ -124,6 +125,9 @@ class _BusinessProfileScreenState extends ConsumerState<BusinessProfileScreen> {
         _pickedLogo = null;
       });
     } on ApiException catch (e) {
+      // The logo upload is gated by the storage allowance; explain that
+      // clearly (with an Upgrade Storage action) rather than showing raw text.
+      if (!mounted || showStorageLimitFeedback(context, ref, e)) return;
       setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _isSaving = false);

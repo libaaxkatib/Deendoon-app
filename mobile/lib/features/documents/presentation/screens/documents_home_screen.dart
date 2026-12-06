@@ -7,6 +7,9 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/deendoon_colors.dart';
 import '../../../../core/widgets/retry_section.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../subscription/presentation/providers/subscription_providers.dart';
+import '../../../subscription/presentation/widgets/storage_limit_banner.dart';
+import '../providers/document_detail_providers.dart';
 import '../providers/document_list_provider.dart';
 import '../widgets/document_card.dart';
 import '../widgets/document_type_icon.dart';
@@ -85,10 +88,17 @@ class _DocumentsHomeScreenState extends ConsumerState<DocumentsHomeScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () => ref.read(documentListProvider.notifier).refresh(),
+        onRefresh: () {
+          ref.invalidate(subscriptionStorageProvider);
+          ref.invalidate(storageUsageProvider);
+          return ref.read(documentListProvider.notifier).refresh();
+        },
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Existing documents below stay fully viewable/downloadable; the
+            // banner only explains that new uploads are blocked.
+            const StorageLimitBanner(),
             SizedBox(
               height: 40,
               child: ListView(

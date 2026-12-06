@@ -12,6 +12,8 @@ import 'package:mobile/features/dashboard/domain/todays_overview.dart';
 import 'package:mobile/features/dashboard/presentation/screens/home_dashboard_screen.dart';
 import 'package:mobile/features/professional_collection/data/professional_collection_repository.dart';
 import 'package:mobile/features/professional_collection/domain/professional_collection_summary.dart';
+import 'package:mobile/features/subscription/data/subscription_repository.dart';
+import 'package:mobile/features/subscription/domain/subscription_storage.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -28,6 +30,26 @@ class _MockDashboardRepository extends Mock implements DashboardRepository {}
 
 class _MockProfessionalCollectionRepository extends Mock
     implements ProfessionalCollectionRepository {}
+
+class _MockSubscriptionRepository extends Mock
+    implements SubscriptionRepository {}
+
+/// The Home screen also reads the storage figures (for the "Storage Limit
+/// Reached" banner); here the business is comfortably under its allowance, so
+/// no banner appears and these tests stay about the dashboard.
+_MockSubscriptionRepository _underLimitSubscriptionRepository() {
+  final repository = _MockSubscriptionRepository();
+  when(() => repository.fetchStorage()).thenAnswer(
+    (_) async => const SubscriptionStorage(
+      storageUsageBytes: 1024,
+      storageUsageGb: 0,
+      storageLimitGb: 10,
+      purchasedAddons: [],
+      remainingStorageGb: 10,
+    ),
+  );
+  return repository;
+}
 
 const _emptyPcrSummary = ProfessionalCollectionSummary(
   countsByStatus: {
@@ -93,6 +115,9 @@ Future<void> _pumpScreen(
         dashboardRepositoryProvider.overrideWithValue(mockRepository),
         professionalCollectionRepositoryProvider.overrideWithValue(
           mockPcrRepository,
+        ),
+        subscriptionRepositoryProvider.overrideWithValue(
+          _underLimitSubscriptionRepository(),
         ),
       ],
       child: MaterialApp(

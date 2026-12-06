@@ -4685,6 +4685,36 @@ abstract class AppLocalizations {
   /// **'Remaining Storage'**
   String get storageRemainingAllowanceLabel;
 
+  /// No description provided for @storageUsagePercentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage'**
+  String get storageUsagePercentLabel;
+
+  /// No description provided for @storageLimitReachedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage Limit Reached!'**
+  String get storageLimitReachedTitle;
+
+  /// No description provided for @storageLimitReachedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You have reached your storage limit. You cannot upload additional documents until you free up space or upgrade your storage.'**
+  String get storageLimitReachedMessage;
+
+  /// No description provided for @storageUpgradeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade Storage'**
+  String get storageUpgradeButton;
+
+  /// No description provided for @storageLimitBannerDismissTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get storageLimitBannerDismissTooltip;
+
   /// No description provided for @storageNoActiveAddonsMessage.
   ///
   /// In en, this message translates to:

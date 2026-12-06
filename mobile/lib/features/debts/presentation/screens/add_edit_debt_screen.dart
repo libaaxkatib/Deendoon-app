@@ -9,6 +9,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../attachments/data/attachment_repository.dart';
 import '../../../attachments/presentation/providers/attachment_providers.dart';
 import '../../../quick_actions/domain/debt_draft.dart';
+import '../../../subscription/presentation/widgets/storage_limit_feedback.dart';
 import '../providers/debt_actions.dart';
 import '../providers/debt_detail_providers.dart';
 
@@ -128,6 +129,7 @@ class _AddEditDebtScreenState extends ConsumerState<AddEditDebtScreen> {
             description: 'Invoice',
           );
     } on ApiException catch (e) {
+      if (mounted && showStorageLimitFeedback(context, ref, e)) return;
       if (mounted) {
         messenger.showSnackBar(
           SnackBar(

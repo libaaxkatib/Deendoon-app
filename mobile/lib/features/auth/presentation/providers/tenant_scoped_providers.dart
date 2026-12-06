@@ -21,6 +21,7 @@ import '../../../professional_collection/presentation/providers/professional_col
 import '../../../professional_collection/presentation/providers/professional_collection_summary_provider.dart';
 import '../../../reminders/presentation/providers/reminder_detail_providers.dart';
 import '../../../reminders/presentation/providers/reminder_list_provider.dart';
+import '../../../subscription/presentation/providers/storage_limit_providers.dart';
 import '../../../subscription/presentation/providers/subscription_change_request_list_provider.dart';
 import '../../../subscription/presentation/providers/subscription_providers.dart';
 import '../../../support_tickets/presentation/providers/support_ticket_list_provider.dart';
@@ -99,6 +100,7 @@ void resetTenantScopedProviders(Ref ref) {
     // Subscription
     subscriptionProvider,
     subscriptionStorageProvider,
+    storageLimitBannerDismissedProvider,
     subscriptionChangeRequestListProvider,
 
     // Notifications / Support

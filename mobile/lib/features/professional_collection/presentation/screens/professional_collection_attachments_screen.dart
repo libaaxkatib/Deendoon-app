@@ -8,6 +8,7 @@ import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/retry_section.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../attachments/presentation/providers/attachment_providers.dart';
+import '../../../subscription/presentation/widgets/storage_limit_feedback.dart';
 import '../providers/professional_collection_actions.dart';
 import '../providers/professional_collection_detail_providers.dart';
 
@@ -64,6 +65,7 @@ class _ProfessionalCollectionAttachmentsScreenState
             fileName: file.name,
           );
     } on ApiException catch (e) {
+      if (!mounted || showStorageLimitFeedback(context, ref, e)) return;
       setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _isUploading = false);

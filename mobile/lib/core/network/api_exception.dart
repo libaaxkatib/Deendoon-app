@@ -72,6 +72,13 @@ class ApiException implements Exception {
   @override
   String toString() => message;
 
+  /// True when the backend refused an upload or document generation because
+  /// the business has used up its storage allowance:
+  /// `DocumentService::assertCanUpload()` answers HTTP 422 with an
+  /// `errors.storage` entry (and no other rule uses that key).
+  bool get isStorageLimitReached =>
+      statusCode == 422 && (fieldErrors?.containsKey('storage') ?? false);
+
   /// The joined backend validation message(s) for a single [key] within a
   /// `fieldErrors`-shaped map (Laravel returns one or more strings per
   /// field), or null if there is none. Shared by every form that maps

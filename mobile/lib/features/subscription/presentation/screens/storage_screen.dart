@@ -14,6 +14,7 @@ import '../../domain/subscription_storage.dart';
 import '../providers/subscription_actions.dart';
 import '../providers/subscription_providers.dart';
 import '../widgets/request_storage_addon_sheet.dart';
+import '../widgets/storage_limit_banner.dart';
 
 /// The only 4 valid `storage_package` values — mirrors
 /// `StorageAddonRequestRequest`'s closed validation enum exactly (same
@@ -158,6 +159,12 @@ class _StorageScreenState extends ConsumerState<StorageScreen> {
           data: (storage) => ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              // Already on the Storage screen: no "Upgrade Storage" button
+              // and no dismissal — the packages to request are below.
+              const StorageLimitBanner(
+                showUpgradeAction: false,
+                dismissible: false,
+              ),
               _StorageOverviewCard(storage: storage),
               const SizedBox(height: 24),
               SectionHeader(title: l10n.storageActiveAddonsHeading),
@@ -233,6 +240,27 @@ class _StorageOverviewCard extends ConsumerWidget {
             label: l10n.storageUsedLabel,
             value: _formatFileSize(storage.storageUsageBytes),
           ),
+          const SizedBox(height: 12),
+          _InfoRow(
+            label: l10n.storageUsagePercentLabel,
+            value: storage.usedPercentage == null
+                ? '—'
+                : '${storage.usedPercentage!.toStringAsFixed(1)}%',
+          ),
+          if (storage.usedPercentage != null) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: (storage.usedPercentage! / 100).clamp(0.0, 1.0),
+                minHeight: 8,
+                backgroundColor: context.colors.background,
+                valueColor: AlwaysStoppedAnimation(
+                  storage.isLimitReached ? AppColors.danger : AppColors.primary,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           _InfoRow(
             label: l10n.storageBaseAllowanceLabel,

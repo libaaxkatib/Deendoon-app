@@ -2528,6 +2528,22 @@ class AppLocalizationsSo extends AppLocalizations {
   String get storageRemainingAllowanceLabel => 'Kaydinta Soo Hadhay';
 
   @override
+  String get storageUsagePercentLabel => 'Isticmaalka';
+
+  @override
+  String get storageLimitReachedTitle => 'Xadka Kaydinta Waa La Gaadhay!';
+
+  @override
+  String get storageLimitReachedMessage =>
+      'Waxaad gaadhay xadka kaydintaada. Ma soo geli kartid dukumeenti dheeraad ah ilaa aad meel bannayso ama aad kordhiso kaydintaada.';
+
+  @override
+  String get storageUpgradeButton => 'Kordhi Kaydinta';
+
+  @override
+  String get storageLimitBannerDismissTooltip => 'Xidh';
+
+  @override
   String get storageNoActiveAddonsMessage =>
       'Wali Add-on kaydin oo firfircoon ah ma jiro.';
 

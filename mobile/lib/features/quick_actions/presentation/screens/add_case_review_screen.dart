@@ -11,6 +11,7 @@ import '../../../customers/presentation/providers/customer_actions.dart';
 import '../../../debts/domain/debt.dart';
 import '../../../debts/presentation/providers/debt_actions.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../subscription/presentation/widgets/storage_limit_feedback.dart';
 import '../../domain/add_case_review_input.dart';
 
 /// Add Case wizard's final step. Reviews everything collected, then on
@@ -139,7 +140,10 @@ class _AddCaseReviewScreenState extends ConsumerState<AddCaseReviewScreen> {
               fileName: invoiceFile.name,
               description: 'Invoice',
             );
-      } on ApiException {
+      } on ApiException catch (e) {
+        // A full storage allowance is the one reason worth telling the user
+        // about: the invoice was silently dropped otherwise.
+        if (mounted) showStorageLimitFeedback(context, ref, e);
         // Best-effort, same "no rollback on a later failure" convention as
         // the rest of this chain — the Debt itself was created
         // successfully, so a failed invoice attach doesn't block Case

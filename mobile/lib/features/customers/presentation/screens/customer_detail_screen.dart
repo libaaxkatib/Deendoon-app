@@ -9,6 +9,7 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/retry_section.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../reminders/domain/reminder_entity_preset.dart';
+import '../../../subscription/presentation/widgets/storage_limit_feedback.dart';
 import '../providers/customer_actions.dart';
 import '../providers/customer_detail_providers.dart';
 import '../widgets/credit_limit_sheet.dart';
@@ -97,6 +98,7 @@ class CustomerDetailScreen extends ConsumerWidget {
         SnackBar(content: Text(l10n.customerStatementGeneratedSuccessfully)),
       );
     } on ApiException catch (e) {
+      if (context.mounted && showStorageLimitFeedback(context, ref, e)) return;
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
   }

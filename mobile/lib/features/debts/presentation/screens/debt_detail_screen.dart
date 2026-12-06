@@ -11,6 +11,7 @@ import '../../../attachments/presentation/providers/attachment_providers.dart';
 import '../../../customers/presentation/providers/customer_detail_providers.dart';
 import '../../../customers/presentation/widgets/customer_info_card.dart';
 import '../../../reminders/domain/reminder_entity_preset.dart';
+import '../../../subscription/presentation/widgets/storage_limit_feedback.dart';
 import '../providers/debt_actions.dart';
 import '../providers/debt_detail_providers.dart';
 import '../widgets/debt_documents_section.dart';
@@ -111,7 +112,8 @@ class DebtDetailScreen extends ConsumerWidget {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.debtDetailGenerateSuccessMessage(label))),
       );
-    } on Object {
+    } on Object catch (e) {
+      if (context.mounted && showStorageLimitFeedback(context, ref, e)) return;
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.debtDetailGenerateErrorMessage(label))),
       );
@@ -149,6 +151,7 @@ class DebtDetailScreen extends ConsumerWidget {
         SnackBar(content: Text(l10n.debtDetailInvoiceAttachedSuccess)),
       );
     } on ApiException catch (e) {
+      if (context.mounted && showStorageLimitFeedback(context, ref, e)) return;
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
