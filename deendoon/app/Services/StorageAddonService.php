@@ -71,13 +71,28 @@ class StorageAddonService
      */
     public function totalStorageAllowance(Tenant $tenant): ?int
     {
+        return $this->allowanceBreakdown($tenant)['total_gb'];
+    }
+
+    /**
+     * The parts of {@see totalStorageAllowance()}: the plan's base GB, the
+     * GB of every currently-active add-on, and their sum. Exists so the
+     * Web Panel can show the same figures the quota is enforced against
+     * without recomputing them — `total_gb` is null exactly when
+     * `base_gb` is (no subscription/plan), never silently treated as zero.
+     *
+     * @return array{base_gb: int|null, addon_gb: int, total_gb: int|null}
+     */
+    public function allowanceBreakdown(Tenant $tenant): array
+    {
         $planLimit = $this->subscriptions->storageLimit($tenant);
+        $addonGb = (int) $this->activeAddons($tenant)->sum('storage_size');
 
-        if ($planLimit === null) {
-            return null;
-        }
-
-        return $planLimit + $this->activeAddons($tenant)->sum('storage_size');
+        return [
+            'base_gb' => $planLimit,
+            'addon_gb' => $addonGb,
+            'total_gb' => $planLimit === null ? null : $planLimit + $addonGb,
+        ];
     }
 
     /**

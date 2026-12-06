@@ -420,11 +420,12 @@ class DocumentService
      * attachments' file_size, folded in the same way — the same single
      * source of truth used to enforce the quota those uploads go through
      * (SupportTicketService::uploadAttachment()).
-     * `total_bytes`/`used_percentage` are deliberately left untouched —
-     * still the pre-existing flat env-var quota, not
-     * {@see StorageAddonService::totalStorageAllowance()} — since
-     * changing that was not part of what was approved; see the Phase 4.2
-     * report's Risks section.
+     * `total_bytes`/`used_percentage` were originally the flat env-var
+     * quota (see the Phase 4.2 report's Risks section); they now follow
+     * {@see StorageAddonService::totalStorageAllowance()} — the same
+     * allowance the upload gate enforces and the Storage screen shows —
+     * falling back to the env-var default only for a tenant with no
+     * subscription/plan at all. Response shape and field names unchanged.
      *
      * The logo is the one part read from the file disk rather than the
      * database. For read-only callers (the storage-usage and subscription
@@ -438,24 +439,38 @@ class DocumentService
      */
     public function storageUsage(Tenant $tenant, bool $failOnStorageError = false): array
     {
-        $usedBytes = (int) Receipt::where('tenant_id', $tenant->id)->sum('file_size')
-            + (int) DemandLetter::where('tenant_id', $tenant->id)->sum('file_size')
-            + (int) Statement::where('tenant_id', $tenant->id)->sum('file_size')
-            + (int) Invoice::where('tenant_id', $tenant->id)->sum('file_size')
+        // Every query filters by the explicit `$tenant->id`, so the models'
+        // automatic `tenant` scope (the *authenticated user's* tenant) is
+        // redundant here — and wrong for a caller with no tenant of their
+        // own: the Platform Administrator viewing a business in the Web
+        // Panel would otherwise get 0 bytes for every table below. For a
+        // Business Owner the two filters are the same tenant, so nothing
+        // changes for the upload gate or the mobile endpoints.
+        $usedBytes = (int) Receipt::withoutGlobalScope('tenant')->where('tenant_id', $tenant->id)->sum('file_size')
+            + (int) DemandLetter::withoutGlobalScope('tenant')->where('tenant_id', $tenant->id)->sum('file_size')
+            + (int) Statement::withoutGlobalScope('tenant')->where('tenant_id', $tenant->id)->sum('file_size')
+            + (int) Invoice::withoutGlobalScope('tenant')->where('tenant_id', $tenant->id)->sum('file_size')
             + (int) ProfessionalCollectionRequestAttachment::whereHas(
                 'request',
-                fn ($q) => $q->where('tenant_id', $tenant->id),
+                fn ($q) => $q->withoutGlobalScope('tenant')->where('tenant_id', $tenant->id),
             )->sum('file_size')
-            + (int) CustomerAttachment::where('tenant_id', $tenant->id)->sum('file_size')
-            + (int) DebtAttachment::where('tenant_id', $tenant->id)->sum('file_size')
-            + (int) CollectionCaseAttachment::where('tenant_id', $tenant->id)->sum('file_size')
+            + (int) CustomerAttachment::withoutGlobalScope('tenant')->where('tenant_id', $tenant->id)->sum('file_size')
+            + (int) DebtAttachment::withoutGlobalScope('tenant')->where('tenant_id', $tenant->id)->sum('file_size')
+            + (int) CollectionCaseAttachment::withoutGlobalScope('tenant')->where('tenant_id', $tenant->id)->sum('file_size')
             + (int) SupportTicketAttachment::whereHas(
                 'ticket',
-                fn ($q) => $q->where('tenant_id', $tenant->id),
+                fn ($q) => $q->withoutGlobalScope('tenant')->where('tenant_id', $tenant->id),
             )->sum('file_size')
             + $this->logoBytes($tenant, $failOnStorageError);
 
-        $totalBytes = (int) env('DOCUMENT_STORAGE_QUOTA_BYTES', 10 * 1024 * 1024 * 1024);
+        // The same allowance the upload gate enforces and the Storage screen
+        // shows (plan base + active add-ons). Only a tenant with no
+        // subscription/plan at all has no allowance to report; that case
+        // keeps the legacy flat default rather than inventing a number.
+        $allowanceGb = $this->storageAddons->totalStorageAllowance($tenant);
+        $totalBytes = $allowanceGb !== null
+            ? $allowanceGb * 1024 ** 3
+            : (int) env('DOCUMENT_STORAGE_QUOTA_BYTES', 10 * 1024 * 1024 * 1024);
 
         return [
             'used_bytes' => $usedBytes,

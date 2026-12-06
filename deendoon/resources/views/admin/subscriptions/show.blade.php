@@ -78,6 +78,57 @@
                 @endif
             </div>
 
+            @php
+                $usedPct = $storage['used_percentage'];
+                $barTone = $storage['over_allowance'] || ($usedPct ?? 0) >= 90
+                    ? 'bg-deendoon-danger'
+                    : (($usedPct ?? 0) >= 75 ? 'bg-deendoon-warning' : 'bg-deendoon-teal');
+            @endphp
+            <div class="rounded-xl border border-slate-200 bg-white p-6" id="storage-overview">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-semibold text-slate-700">Storage Overview</h3>
+                    @if ($storage['over_allowance'])
+                        <span class="inline-flex items-center rounded-full bg-deendoon-danger/10 px-2.5 py-0.5 text-xs font-medium text-red-700">Over allowance</span>
+                    @endif
+                </div>
+
+                <dl class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
+                    <div>
+                        <dt class="text-xs font-medium uppercase text-slate-400">Base Plan</dt>
+                        <dd class="text-sm font-medium text-slate-700">{{ $storage['base_gb'] === null ? 'No plan' : $storage['base_gb'].' GB' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium uppercase text-slate-400">Active Add-ons</dt>
+                        <dd class="text-sm font-medium text-slate-700">{{ $storage['addon_gb'] }} GB</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium uppercase text-slate-400">Total Allocated</dt>
+                        <dd class="text-sm font-bold text-slate-800">{{ $storage['total_gb'] === null ? '—' : $storage['total_gb'].' GB' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium uppercase text-slate-400">Used</dt>
+                        <dd class="text-sm font-medium text-slate-700">{{ number_format($storage['used_gb'], 2) }} GB</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium uppercase text-slate-400">Remaining</dt>
+                        <dd class="text-sm font-medium text-slate-700">{{ $storage['remaining_gb'] === null ? '—' : number_format($storage['remaining_gb'], 2).' GB' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium uppercase text-slate-400">Percentage Used</dt>
+                        <dd class="text-sm font-medium text-slate-700">{{ $usedPct === null ? '—' : number_format($usedPct, 1).'%' }}</dd>
+                    </div>
+                </dl>
+
+                @if ($usedPct !== null)
+                    <div class="mt-4 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Storage used"
+                         aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ min(100, round($usedPct)) }}">
+                        <div class="h-full rounded-full {{ $barTone }}" style="width: {{ min(100, $usedPct) }}%"></div>
+                    </div>
+                @else
+                    <p class="mt-4 text-xs text-slate-400">This business has no subscription plan, so no allowance applies.</p>
+                @endif
+            </div>
+
             <div class="rounded-xl border border-slate-200 bg-white p-6">
                 <h3 class="mb-4 text-sm font-semibold text-slate-700">Subscription Change Request History</h3>
                 <div class="overflow-x-auto">
@@ -165,9 +216,9 @@
                                     <td class="px-3 py-2 text-slate-500">{{ $addon->expires_at?->format('M j, Y') ?? '—' }}</td>
                                     <td class="px-3 py-2 text-right">
                                         @if ($addon->status === 'pending')
-                                            <button type="button" onclick="document.getElementById('approve-storage-addon-dialog').showModal()"
+                                            <button type="button" onclick="document.getElementById('approve-storage-addon-dialog-{{ $addon->id }}').showModal()"
                                                     class="mr-2 text-xs font-semibold text-deendoon-success hover:underline">Approve</button>
-                                            <button type="button" onclick="document.getElementById('reject-storage-addon-dialog').showModal()"
+                                            <button type="button" onclick="document.getElementById('reject-storage-addon-dialog-{{ $addon->id }}').showModal()"
                                                     class="text-xs font-semibold text-deendoon-danger hover:underline">Reject</button>
                                         @endif
                                     </td>
@@ -215,9 +266,9 @@
                     <p class="text-sm text-slate-600">Package: <span class="font-medium">{{ strtoupper($pendingStorageAddon->storage_package) }} ({{ $pendingStorageAddon->storage_size }} GB)</span></p>
                     <p class="mt-1 text-xs text-slate-400">Payment reference: {{ $pendingStorageAddon->payment_reference ?? '—' }}</p>
                     <div class="mt-4 flex gap-3">
-                        <button type="button" onclick="document.getElementById('approve-storage-addon-dialog').showModal()"
+                        <button type="button" onclick="document.getElementById('approve-storage-addon-dialog-{{ $pendingStorageAddon->id }}').showModal()"
                                 class="rounded-lg bg-deendoon-success px-4 py-2 text-sm font-semibold text-white hover:opacity-90">Approve</button>
-                        <button type="button" onclick="document.getElementById('reject-storage-addon-dialog').showModal()"
+                        <button type="button" onclick="document.getElementById('reject-storage-addon-dialog-{{ $pendingStorageAddon->id }}').showModal()"
                                 class="rounded-lg bg-deendoon-danger px-4 py-2 text-sm font-semibold text-white hover:opacity-90">Reject</button>
                     </div>
                 </div>
@@ -267,43 +318,10 @@
     @endif
 
     @if ($pendingStorageAddon)
-        <dialog id="approve-storage-addon-dialog" class="w-full max-w-sm rounded-xl border border-slate-200 p-0 backdrop:bg-slate-900/50">
-            <form method="POST" action="{{ route('admin.subscriptions.storage-addons.approve', $pendingStorageAddon) }}" class="p-6">
-                @csrf
-                <h3 class="text-lg font-bold text-slate-800">Approve this Storage Add-on?</h3>
-                <p class="mt-2 text-sm text-slate-500">
-                    This immediately activates {{ strtoupper($pendingStorageAddon->storage_package) }} ({{ $pendingStorageAddon->storage_size }} GB) for {{ $tenant->business_name }}. The Business Owner will be notified.
-                </p>
-                <div class="mt-5 flex justify-end gap-3">
-                    <button type="button" onclick="document.getElementById('approve-storage-addon-dialog').close()"
-                            class="rounded-lg px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700">Cancel</button>
-                    <button type="submit" class="rounded-lg bg-deendoon-success px-4 py-2 text-sm font-semibold text-white hover:opacity-90">Confirm Approve</button>
-                </div>
-            </form>
-        </dialog>
-
-        <dialog id="reject-storage-addon-dialog" class="w-full max-w-sm rounded-xl border border-slate-200 p-0 backdrop:bg-slate-900/50">
-            <form method="POST" action="{{ route('admin.subscriptions.storage-addons.reject', $pendingStorageAddon) }}" class="p-6">
-                @csrf
-                <h3 class="text-lg font-bold text-slate-800">Reject this Storage Add-on request?</h3>
-                <p class="mt-2 text-sm text-slate-500">Select at least one reason. The Business Owner will be notified.</p>
-                <fieldset class="mt-4 space-y-2">
-                    @foreach ($storageAddonRejectionReasons as $reason)
-                        <label class="flex items-center gap-2 text-sm text-slate-700">
-                            <input type="checkbox" name="reasons[]" value="{{ $reason->value_label }}" class="rounded border-slate-300 text-deendoon-teal focus:ring-deendoon-teal">
-                            {{ $reason->value_label }}
-                        </label>
-                    @endforeach
-                </fieldset>
-                <label for="storage-addon-notes" class="mt-4 block text-sm font-medium text-slate-700">Additional comment (optional)</label>
-                <textarea name="notes" id="storage-addon-notes" rows="3" maxlength="2000"
-                          class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-deendoon-teal focus:outline-none focus:ring-1 focus:ring-deendoon-teal"></textarea>
-                <div class="mt-5 flex justify-end gap-3">
-                    <button type="button" onclick="document.getElementById('reject-storage-addon-dialog').close()"
-                            class="rounded-lg px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700">Cancel</button>
-                    <button type="submit" class="rounded-lg bg-deendoon-danger px-4 py-2 text-sm font-semibold text-white hover:opacity-90">Confirm Reject</button>
-                </div>
-            </form>
-        </dialog>
+        @include('admin.subscriptions.partials.storage-addon-dialogs', [
+            'addon' => $pendingStorageAddon,
+            'allowance' => $storage,
+            'reasons' => $storageAddonRejectionReasons,
+        ])
     @endif
 @endsection

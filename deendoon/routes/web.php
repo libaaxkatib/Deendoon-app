@@ -74,6 +74,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('/subscriptions', [AdminSubscriptionController::class, 'index'])->name('subscriptions.index');
         Route::get('/payment-requests', [AdminSubscriptionController::class, 'paymentRequestsIndex'])->name('payment-requests.index');
+        Route::get('/storage-requests', [AdminSubscriptionController::class, 'storageRequestsIndex'])->name('storage-requests.index');
         Route::get('/subscriptions/{tenant}', [AdminSubscriptionController::class, 'show'])->name('subscriptions.show');
         Route::post('/subscriptions/change-requests/{subscriptionChangeRequest}/approve', [AdminSubscriptionController::class, 'approveChangeRequest'])->name('subscriptions.change-requests.approve');
         Route::post('/subscriptions/change-requests/{subscriptionChangeRequest}/reject', [AdminSubscriptionController::class, 'rejectChangeRequest'])->name('subscriptions.change-requests.reject');
