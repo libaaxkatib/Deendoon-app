@@ -9,7 +9,7 @@
 <body class="flex min-h-screen items-center justify-center bg-deendoon-navy font-sans">
     <div class="w-full max-w-sm rounded-2xl bg-white p-8 shadow-xl">
         <div class="mb-6 text-center">
-            <img src="{{ asset('images/deendoon-logo.png') }}" alt="Deendoon" class="mx-auto mb-3 h-14 w-14" onerror="this.style.display='none'">
+            <img src="{{ asset('images/landing/deendoon-logo.png') }}" alt="Deendoon" class="mx-auto mb-3 h-14 w-14" onerror="this.style.display='none'">
             <h1 class="text-2xl font-bold"><span class="text-deendoon-teal">DEENDOON</span></h1>
             <p class="mt-1 text-sm text-slate-500">Super Admin Control Center</p>
         </div>

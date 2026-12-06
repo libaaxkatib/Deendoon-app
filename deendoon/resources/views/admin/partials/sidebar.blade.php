@@ -36,7 +36,7 @@
 @endphp
 <aside class="fixed inset-y-0 left-0 flex w-60 flex-col bg-deendoon-navy text-white">
     <div class="flex items-center gap-2 px-5 py-6">
-        <img src="{{ asset('images/deendoon-logo.png') }}" alt="Deendoon" class="h-9 w-9" onerror="this.style.display='none'">
+        <img src="{{ asset('images/landing/deendoon-logo.png') }}" alt="Deendoon" class="h-9 w-9" onerror="this.style.display='none'">
         <span class="text-lg font-bold tracking-wide text-deendoon-teal">DEENDOON</span>
     </div>
 
