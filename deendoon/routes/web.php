@@ -17,7 +17,12 @@ use App\Http\Controllers\Admin\AdminTenantController;
 use App\Http\Controllers\LegalController;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/admin/login');
+/**
+ * Public marketing landing page (resources/views/landing.blade.php). Static,
+ * unauthenticated, no session data or tenant scoping. The Admin Panel stays
+ * at /admin/login and is deliberately not linked from this page.
+ */
+Route::view('/', 'landing')->name('landing');
 
 /**
  * Public, unauthenticated legal pages (Mobile Play Store Readiness, Fix

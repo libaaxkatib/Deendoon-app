@@ -14,7 +14,8 @@ class ExampleTest extends TestCase
     {
         $response = $this->get('/');
 
-        // "/" is deliberately a redirect to the Platform Administrator login.
-        $response->assertRedirect('/admin/login');
+        // "/" is the public landing page (see LandingPageTest); the Platform
+        // Administrator login lives at /admin/login.
+        $response->assertOk();
     }
 }
