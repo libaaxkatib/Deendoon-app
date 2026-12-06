@@ -37,9 +37,8 @@
     <meta name="theme-color" content="#121417">
     <link rel="canonical" href="{{ url('/') }}">
 
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
-    <link rel="icon" type="image/png" href="{{ asset('images/deendoon-logo.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/deendoon-logo.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/landing/deendoon-logo.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/landing/deendoon-logo.png') }}">
 
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Deendoon">
@@ -78,7 +77,7 @@
     <header class="sticky top-0 z-40 border-b border-white/10 bg-deendoon-navy/95 backdrop-blur">
         <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
             <a href="{{ url('/') }}" class="flex items-center gap-2.5" aria-label="Deendoon home">
-                <img src="{{ asset('images/deendoon-logo.png') }}" alt="" width="36" height="36" class="h-9 w-9" onerror="this.style.display='none'">
+                <img src="{{ asset('images/landing/deendoon-logo.png') }}" alt="" width="44" height="44" class="h-11 w-11" onerror="this.style.display='none'">
                 <span class="text-lg font-bold tracking-wide text-deendoon-teal">DEENDOON</span>
             </a>
 
@@ -247,7 +246,7 @@
         <div class="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-3">
             <div>
                 <a href="{{ url('/') }}" class="flex items-center gap-2.5" aria-label="Deendoon home">
-                    <img src="{{ asset('images/deendoon-logo.png') }}" alt="" width="36" height="36" class="h-9 w-9" onerror="this.style.display='none'">
+                    <img src="{{ asset('images/landing/deendoon-logo.png') }}" alt="" width="44" height="44" class="h-11 w-11" onerror="this.style.display='none'">
                     <span class="text-lg font-bold tracking-wide text-deendoon-teal">DEENDOON</span>
                 </a>
                 <p class="mt-4 max-w-xs text-sm leading-relaxed text-slate-400">Smart debt recovery made simple — debts, payments and reminders in one app.</p>

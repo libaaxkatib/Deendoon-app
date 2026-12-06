@@ -45,6 +45,21 @@ class LandingPageTest extends TestCase
         $this->assertSame([1080, 1920], array_slice(getimagesize(public_path('images/landing/app-preview.jpg')), 0, 2));
     }
 
+    public function test_landing_page_uses_the_current_logo_everywhere(): void
+    {
+        $html = $this->get('/')->getContent();
+
+        // Header + footer logo, favicon and apple-touch icon all use the current logo...
+        $this->assertSame(4, substr_count($html, 'images/landing/deendoon-logo.png'));
+        // ...and nothing on the page still references the previous logo or the empty favicon.ico.
+        $this->assertStringNotContainsString('images/deendoon-logo.png', $html);
+        $this->assertStringNotContainsString('favicon.ico', $html);
+
+        $logo = public_path('images/landing/deendoon-logo.png');
+        $this->assertFileExists($logo);
+        $this->assertSame([2049, 2049], array_slice(getimagesize($logo), 0, 2));
+    }
+
     public function test_landing_page_has_all_required_sections(): void
     {
         $response = $this->get('/');
