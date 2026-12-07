@@ -15,7 +15,7 @@ use App\Models\AuditLog;
 use App\Models\CollectionCase;
 use App\Models\Debt;
 use App\Policies\CollectionCaseAttachmentPolicy;
-use App\Services\AppFiles;
+use App\Services\AttachmentTrashService;
 use App\Services\AuditLogService;
 use App\Services\CollectionCaseService;
 use App\Services\DocumentService;
@@ -237,19 +237,19 @@ class CollectionCaseController extends Controller
      * the transaction, alongside the Audit Trail entry); the file itself
      * is deleted from disk only after that commits.
      */
-    public function attachmentsDestroy(Request $request, CollectionCase $case, string $attachment): JsonResponse
+    public function attachmentsDestroy(Request $request, CollectionCase $case, string $attachment, AttachmentTrashService $trash): JsonResponse
     {
         $attachmentModel = $case->attachments()->findOrFail($attachment);
 
         $this->authorize('delete', $attachmentModel);
 
-        DB::transaction(function () use ($request, $attachmentModel) {
-            $this->auditLog->record(AuditAction::Deleted, 'collection_case_attachment', $attachmentModel->id, $request->user());
-
-            $attachmentModel->delete();
-        });
-
-        AppFiles::delete($attachmentModel->file_path);
+        // Moved to the 30-day recycle bin (file + full row) rather than destroyed.
+        $trash->trash(
+            $attachmentModel,
+            'collection_case_attachment',
+            $request->user(),
+            fn () => $this->auditLog->record(AuditAction::Deleted, 'collection_case_attachment', $attachmentModel->id, $request->user()),
+        );
 
         return $this->successResponse(null, 'Attachment deleted successfully');
     }

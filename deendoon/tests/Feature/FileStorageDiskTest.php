@@ -242,7 +242,11 @@ class FileStorageDiskTest extends TestCase
 
         $this->deleteJson("/api/v1/customers/{$customer->id}/attachments/{$attachmentId}")->assertStatus(200);
 
-        $this->assertCount(0, Storage::disk($disk)->allFiles());
+        // The object is gone from its original key; the only thing left is its
+        // recoverable copy in the 30-day recycle bin (see AttachmentTrashService).
+        $remaining = Storage::disk($disk)->allFiles();
+        $this->assertCount(1, $remaining);
+        $this->assertStringStartsWith('trash/', $remaining[0]);
         $this->assertDatabaseMissing('customer_attachments', ['id' => $attachmentId]);
     }
 

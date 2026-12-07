@@ -2,17 +2,24 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Console\ApplicationSchedule;
 use App\Http\Controllers\Controller;
+use App\Models\BackupRun;
+use App\Models\ScheduledTaskRun;
 use App\Models\SecurityEvent;
 use App\Models\User;
 use App\Services\Admin\AdminDashboardService;
 use App\Services\Admin\DatabaseBackupService;
 use App\Services\AppFiles;
 use App\Services\SecurityEventLogger;
+use App\Support\SharedCache;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -149,20 +156,68 @@ class AdminSystemController extends Controller
         Artisan::call('schedule:list');
         $schedule = app(Schedule::class);
 
+        // Latest recorded outcome per task (RecordScheduledTaskRun) and the
+        // scheduler's own heartbeat — "is anything actually ticking this?".
+        // The history tables arrive with a migration. If this code is live
+        // before it has run, the page still opens and says so, instead of 500ing.
+        $tablesMissing = ! Schema::hasTable('scheduled_task_runs');
+        $latestRuns = $tablesMissing
+            ? collect()
+            : ScheduledTaskRun::query()
+                ->where('status', '!=', ScheduledTaskRun::STATUS_SKIPPED)
+                ->latest('started_at')
+                ->get()
+                ->unique('task')
+                ->keyBy('task');
+
         $events = collect($schedule->events())
+            ->filter(fn ($event) => ! str_starts_with((string) $event->description, 'scheduler-heartbeat'))
             ->map(fn ($event) => [
                 'command' => $this->commandName($event->command),
                 'expression' => $event->expression,
                 'description' => $event->description,
+                'last_run' => $latestRuns->get($this->commandName($event->command)),
             ])
             ->values()
             ->all();
+
+        $heartbeat = Cache::get(ApplicationSchedule::expectedHeartbeatKey());
+        $heartbeatAgeMinutes = $heartbeat === null ? null : (int) CarbonImmutable::parse($heartbeat)->diffInMinutes(now(), true);
 
         return view('admin.system.scheduler', [
             'title' => 'System Management',
             'pageTitle' => 'Scheduler / Automated Jobs',
             'events' => $events,
+            'heartbeat' => $heartbeat,
+            'heartbeatAgeMinutes' => $heartbeatAgeMinutes,
+            'heartbeatHealthy' => $heartbeatAgeMinutes !== null && $heartbeatAgeMinutes <= 5,
+            'coreEnabled' => ApplicationSchedule::coreEnabled(),
+            'tablesMissing' => $tablesMissing,
+            'cacheShared' => SharedCache::isShared(),
+            'cacheStore' => SharedCache::store(),
+            'backupRuns' => $this->latestBackupRuns(),
         ]);
+    }
+
+    /**
+     * The latest run of each backup job, with any warning (e.g. the
+     * mass-deletion guard) it recorded. Empty until the migration has run.
+     *
+     * @return list<array{type: string, run: BackupRun|null, warnings: list<string>}>
+     */
+    private function latestBackupRuns(): array
+    {
+        if (! Schema::hasTable('backup_runs')) {
+            return [];
+        }
+
+        return collect([BackupRun::TYPE_FILES, BackupRun::TYPE_DATABASE, BackupRun::TYPE_PRUNE, BackupRun::TYPE_TRASH])
+            ->map(function (string $type) {
+                $run = BackupRun::where('type', $type)->latest('started_at')->first();
+
+                return ['type' => $type, 'run' => $run, 'warnings' => array_values((array) ($run?->summary['warnings'] ?? []))];
+            })
+            ->all();
     }
 
     /**

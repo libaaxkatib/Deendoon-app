@@ -132,6 +132,29 @@ final class AppFiles
         return self::disk()->download($path, $downloadName);
     }
 
+    public static function exists(string $path): bool
+    {
+        try {
+            return self::disk()->fileExists($path);
+        } catch (Throwable $e) {
+            throw new FileStorageException("Could not check file [{$path}].", 0, $e);
+        }
+    }
+
+    /**
+     * Copies an object to another key on the same disk (S3 CopyObject on R2,
+     * so the bytes never travel through the application). Used to move a file
+     * into / out of the deleted-attachment recycle bin.
+     */
+    public static function copy(string $from, string $to): void
+    {
+        try {
+            self::disk()->copy($from, $to);
+        } catch (Throwable $e) {
+            throw new FileStorageException("Could not copy file [{$from}] to [{$to}].", 0, $e);
+        }
+    }
+
     /**
      * Best-effort delete for use after the database change has committed:
      * the row is already gone, so a failing delete must not turn a

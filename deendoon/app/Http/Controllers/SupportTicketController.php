@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Policies\SupportTicketAttachmentPolicy;
 use App\Policies\SupportTicketPolicy;
 use App\Services\AppFiles;
+use App\Services\AttachmentTrashService;
 use App\Services\AuditLogService;
 use App\Services\SupportTicketService;
 use App\Traits\ApiResponse;
@@ -190,27 +191,27 @@ class SupportTicketController extends Controller
      * first (inside the transaction, alongside the Audit Trail entry);
      * the file itself is deleted from disk only after that commits.
      */
-    public function attachmentsDestroy(Request $request, string $id, string $attachment): JsonResponse
+    public function attachmentsDestroy(Request $request, string $id, string $attachment, AttachmentTrashService $trash): JsonResponse
     {
         $ticket = $this->resolve($id, $request->user());
         $attachmentModel = $ticket->attachments()->findOrFail($attachment);
 
         $this->authorize('delete', $attachmentModel);
 
-        DB::transaction(function () use ($request, $ticket, $attachmentModel) {
-            $this->auditLog->record(
+        // Moved to the 30-day recycle bin (file + full row) rather than destroyed.
+        $trash->trash(
+            $attachmentModel,
+            'support_ticket_attachment',
+            $request->user(),
+            fn () => $this->auditLog->record(
                 AuditAction::Deleted,
                 'support_ticket_attachment',
                 $attachmentModel->id,
                 $request->user(),
                 null,
                 $ticket->tenant_id,
-            );
-
-            $attachmentModel->delete();
-        });
-
-        AppFiles::delete($attachmentModel->file_path);
+            ),
+        );
 
         return $this->successResponse(null, 'Attachment deleted successfully');
     }

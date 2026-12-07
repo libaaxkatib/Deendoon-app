@@ -14,7 +14,7 @@ use App\Http\Resources\CustomerResource;
 use App\Models\Customer;
 use App\Policies\CustomerAttachmentPolicy;
 use App\Services\AdminSettingsService;
-use App\Services\AppFiles;
+use App\Services\AttachmentTrashService;
 use App\Services\AuditLogService;
 use App\Services\CreditScoreService;
 use App\Services\CustomerDuplicateDetectionService;
@@ -390,19 +390,19 @@ class CustomerController extends Controller
      * commits, so a failed transaction never leaves an attachment row
      * without its file.
      */
-    public function attachmentsDestroy(Request $request, Customer $customer, string $attachment): JsonResponse
+    public function attachmentsDestroy(Request $request, Customer $customer, string $attachment, AttachmentTrashService $trash): JsonResponse
     {
         $attachmentModel = $customer->attachments()->findOrFail($attachment);
 
         $this->authorize('delete', $attachmentModel);
 
-        DB::transaction(function () use ($request, $attachmentModel) {
-            $this->auditLog->record(AuditAction::Deleted, 'customer_attachment', $attachmentModel->id, $request->user());
-
-            $attachmentModel->delete();
-        });
-
-        AppFiles::delete($attachmentModel->file_path);
+        // Moved to the 30-day recycle bin (file + full row) rather than destroyed.
+        $trash->trash(
+            $attachmentModel,
+            'customer_attachment',
+            $request->user(),
+            fn () => $this->auditLog->record(AuditAction::Deleted, 'customer_attachment', $attachmentModel->id, $request->user()),
+        );
 
         return $this->successResponse(null, 'Attachment deleted successfully');
     }

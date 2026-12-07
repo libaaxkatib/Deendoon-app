@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\ApplicationSchedule;
 use App\Exceptions\FileStorageException;
 use App\Http\Middleware\EnsureTokenIsNotIdle;
 use App\Http\Middleware\SecurityHeaders;
@@ -41,23 +42,11 @@ return Application::configure(basePath: dirname(__DIR__))
      * (Module 9) was added under this same approval.
      */
     ->withSchedule(function (Schedule $schedule): void {
-        // Reminder due-times are minute-precise; 15 minutes matches the
-        // existing SmartReminderEngine's own granularity without polling
-        // needlessly often. withoutOverlapping() guards against a slow
-        // run still executing when the next tick fires.
-        $schedule->command('reminders:fire-due')->everyFifteenMinutes()->withoutOverlapping();
-
-        // Trial/subscription expiry are date-boundary events, not
-        // time-sensitive — once daily is sufficient. Staggered by a
-        // minute purely to avoid both touching the same tenant rows in
-        // the same instant; there is no real ordering dependency between
-        // them (see ExpireSubscriptions' own docblock).
-        $schedule->command('subscriptions:expire-trials')->dailyAt('01:00')->withoutOverlapping();
-        $schedule->command('subscriptions:expire')->dailyAt('01:05')->withoutOverlapping();
-
-        // Module 9 — retention. Daily is sufficient for a 90-day window;
-        // 02:00 avoids the 01:00/01:05 trial/subscription expiry window.
-        $schedule->command('notifications:prune-read')->dailyAt('02:00')->withoutOverlapping();
+        // The jobs, their times and the scheduler roles are defined in
+        // App\Console\ApplicationSchedule (see its docblock for how the
+        // scheduler is executed, why every job is onOneServer(), and how the
+        // `core` and `backup` services are separated).
+        ApplicationSchedule::register($schedule);
     })
     ->withMiddleware(function (Middleware $middleware): void {
         // The framework's own ApplicationBuilder::withMiddleware()

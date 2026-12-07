@@ -15,7 +15,7 @@ use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\Debt;
 use App\Policies\DebtAttachmentPolicy;
-use App\Services\AppFiles;
+use App\Services\AttachmentTrashService;
 use App\Services\AuditLogService;
 use App\Services\CreditScoreService;
 use App\Services\CustomerBalanceService;
@@ -378,19 +378,19 @@ class DebtController extends Controller
      * (inside the transaction, alongside the Audit Trail entry); the file
      * itself is deleted from disk only after that commits.
      */
-    public function attachmentsDestroy(Request $request, Debt $debt, string $attachment): JsonResponse
+    public function attachmentsDestroy(Request $request, Debt $debt, string $attachment, AttachmentTrashService $trash): JsonResponse
     {
         $attachmentModel = $debt->attachments()->findOrFail($attachment);
 
         $this->authorize('delete', $attachmentModel);
 
-        DB::transaction(function () use ($request, $attachmentModel) {
-            $this->auditLog->record(AuditAction::Deleted, 'debt_attachment', $attachmentModel->id, $request->user());
-
-            $attachmentModel->delete();
-        });
-
-        AppFiles::delete($attachmentModel->file_path);
+        // Moved to the 30-day recycle bin (file + full row) rather than destroyed.
+        $trash->trash(
+            $attachmentModel,
+            'debt_attachment',
+            $request->user(),
+            fn () => $this->auditLog->record(AuditAction::Deleted, 'debt_attachment', $attachmentModel->id, $request->user()),
+        );
 
         return $this->successResponse(null, 'Attachment deleted successfully');
     }

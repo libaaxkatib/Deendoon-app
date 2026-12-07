@@ -99,6 +99,26 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
+        /*
+         * Scratch PostgreSQL used ONLY to rehearse/verify a database restore
+         * (php artisan backup:restore-database). Never the primary database:
+         * the restore command refuses any target that matches it or whose
+         * name does not mark it as a scratch/test database.
+         */
+        'backup_scratch' => [
+            'driver' => 'pgsql',
+            'host' => env('BACKUP_SCRATCH_DB_HOST', '127.0.0.1'),
+            'port' => env('BACKUP_SCRATCH_DB_PORT', '5432'),
+            'database' => env('BACKUP_SCRATCH_DB_DATABASE'),
+            'username' => env('BACKUP_SCRATCH_DB_USERNAME'),
+            'password' => env('BACKUP_SCRATCH_DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('BACKUP_SCRATCH_DB_SSLMODE', 'prefer'),
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),

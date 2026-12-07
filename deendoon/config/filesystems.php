@@ -125,6 +125,77 @@ return [
             'report' => false,
         ],
 
+        /*
+         * Backup & recovery disks (see config/backup.php and
+         * docs/Backup_and_Restore.md). Both use credentials that are SEPARATE
+         * from the application's own AWS_* credentials and are meant to be set
+         * only on the process that runs the backup jobs (the scheduler
+         * service), never on the web service — so a compromised or buggy web
+         * process cannot reach, overwrite or delete a backup copy.
+         *
+         * 'backup_r2': the dedicated backup bucket (its own token, scoped to
+         * that one bucket, Object Read & Write: R2 has no write-only token,
+         * and the backup job must be able to remove copies past retention).
+         */
+        'backup_r2' => [
+            'driver' => 's3',
+            'key' => env('BACKUP_R2_ACCESS_KEY_ID'),
+            'secret' => env('BACKUP_R2_SECRET_ACCESS_KEY'),
+            'region' => env('BACKUP_R2_REGION', 'auto'),
+            'bucket' => env('BACKUP_R2_BUCKET'),
+            'endpoint' => env('BACKUP_R2_ENDPOINT'),
+            'use_path_style_endpoint' => env('BACKUP_R2_USE_PATH_STYLE_ENDPOINT', false),
+            'visibility' => 'private',
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
+            // Backup copies and database dumps are larger than the 10 MB
+            // upload cap the primary disk is sized for.
+            'http' => [
+                'connect_timeout' => 5,
+                'timeout' => 120,
+            ],
+            'throw' => true,
+            'report' => false,
+        ],
+
+        /*
+         * 'backup_source_r2': OPTIONAL read-only token on the PRIMARY bucket
+         * for the backup job to read from (Object Read only, scoped to the
+         * primary bucket). When BACKUP_SOURCE_DISK is unset the job falls
+         * back to the application's own files disk.
+         */
+        'backup_source_r2' => [
+            'driver' => 's3',
+            'key' => env('BACKUP_SOURCE_R2_ACCESS_KEY_ID'),
+            'secret' => env('BACKUP_SOURCE_R2_SECRET_ACCESS_KEY'),
+            'region' => env('BACKUP_SOURCE_R2_REGION', 'auto'),
+            'bucket' => env('BACKUP_SOURCE_R2_BUCKET', env('AWS_BUCKET')),
+            'endpoint' => env('BACKUP_SOURCE_R2_ENDPOINT', env('AWS_ENDPOINT')),
+            'use_path_style_endpoint' => env('BACKUP_SOURCE_R2_USE_PATH_STYLE_ENDPOINT', false),
+            'visibility' => 'private',
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
+            'http' => [
+                'connect_timeout' => 5,
+                'timeout' => 120,
+            ],
+            'throw' => true,
+            'report' => false,
+        ],
+
+        /*
+         * 'restore_test': an ISOLATED place to restore into when rehearsing or
+         * verifying a restore. A local directory by default, never the
+         * production bucket; restore commands refuse a target that points at
+         * the primary or the backup bucket unless explicitly told otherwise.
+         */
+        'restore_test' => [
+            'driver' => 'local',
+            'root' => storage_path('app/restore-test'),
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*
