@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin;
 
+use App\Services\Backup\DatabaseConnectionSettings;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
@@ -42,14 +43,10 @@ class DatabaseBackupService
      */
     public function createDump(): array
     {
-        $connectionName = config('database.default');
-        $connection = config("database.connections.{$connectionName}");
-
-        if (! is_array($connection) || ($connection['driver'] ?? null) !== 'pgsql') {
-            throw new RuntimeException(
-                "Database backup is only supported for the PostgreSQL driver; the active connection ('{$connectionName}') is not PostgreSQL."
-            );
-        }
+        // The EFFECTIVE connection (DB_URL / DATABASE_URL included), not the raw
+        // config array, which would still hold the defaults when a URL is used.
+        // A non-PostgreSQL connection throws a BackupException (a RuntimeException).
+        $connection = DatabaseConnectionSettings::resolve();
 
         $directory = storage_path('app/private/'.self::BACKUP_SUBDIR);
         File::ensureDirectoryExists($directory);
@@ -59,7 +56,7 @@ class DatabaseBackupService
         $filename = sprintf('deendoon-backup-%s-%s.sql', now()->format('Y-m-d_His'), Str::random(8));
         $path = $directory.DIRECTORY_SEPARATOR.$filename;
 
-        $binary = env('PG_DUMP_BINARY', 'pg_dump');
+        $binary = (string) config('backup.pg_dump_binary');
 
         // quietly() (Symfony's disableOutput()) is deliberate, not just an
         // optimization: Symfony Process's Windows pipe handling otherwise
@@ -72,7 +69,7 @@ class DatabaseBackupService
         // success/failure is still determined honestly via the real exit
         // code, never assumed.
         $result = Process::timeout(self::DUMP_TIMEOUT_SECONDS)
-            ->env(['PGPASSWORD' => (string) ($connection['password'] ?? '')])
+            ->env(DatabaseConnectionSettings::processEnvironment($connection))
             ->quietly()
             ->run([
                 $binary,

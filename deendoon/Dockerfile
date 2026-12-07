@@ -23,6 +23,20 @@ RUN apk add --no-cache postgresql-dev libzip-dev icu-dev oniguruma-dev libpng-de
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install pdo pdo_pgsql pgsql zip bcmath intl mbstring gd
 
+# PostgreSQL client tools: `pg_dump` for the encrypted daily database backup
+# (php artisan backup:database) and `pg_restore` for restore rehearsals. A dump
+# can only be taken by a client at least as new as the server, and the Railway
+# database is PostgreSQL 18, so the client is PINNED to that major version (the
+# unversioned `postgresql-client` package follows whatever Alpine's default
+# happens to be) and the build FAILS if it did not install as expected, rather
+# than discovering a mismatch on the first night's backup. When the database is
+# upgraded, change PG_CLIENT_MAJOR together with it (docs/Backup_and_Restore.md).
+# backup:preflight and every dump also compare the client with the live server.
+ARG PG_CLIENT_MAJOR=18
+RUN apk add --no-cache "postgresql${PG_CLIENT_MAJOR}-client" \
+    && pg_dump --version | grep -q "PostgreSQL) ${PG_CLIENT_MAJOR}\." \
+    && pg_restore --version | grep -q "PostgreSQL) ${PG_CLIENT_MAJOR}\."
+
 # The base image ships no active php.ini, so PHP's tiny compiled defaults
 # apply (upload_max_filesize=2M, post_max_size=8M) — both smaller than this
 # app's own validation rule for attachment uploads (UploadDebtAttachmentRequest
