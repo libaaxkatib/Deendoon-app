@@ -7,18 +7,29 @@ use App\Services\MessageTemplateService;
 use Illuminate\Database\Seeder;
 
 /**
- * Deendoon V1 Reminder Workflow Update — provisions the 7 approved default
- * WhatsApp/SMS templates (Somali) for every existing tenant. The template
- * data and the idempotent per-tenant provisioning logic both live in
- * `MessageTemplateService::provisionDefaults()` (single source, per "Do
- * not duplicate business logic") — this seeder only supplies the loop
- * over existing tenants.
+ * Deendoon V1 Reminder Workflow Update — gives the default WhatsApp/SMS
+ * templates (Somali, 18 names) to a tenant that has none. It exists for local
+ * and development databases, e.g. the tenant `DatabaseSeeder` creates.
  *
- * Backend Completion Audit (Phase 1): tenants created *after* this seeder
- * runs now also receive these defaults automatically, via
- * `AuthController::register()` calling the same service method — this
- * seeder remains only for tenants that already existed before that fix
- * shipped.
+ * Two independent protections keep it from touching tenants that matter:
+ *
+ *  1. It does NOTHING in the production environment. `db:seed` runs every
+ *     seeder, and this repository's Dockerfile names `migrate && db:seed` as
+ *     the suggested release hook; a general seed must never provision
+ *     templates in production. The guard is here, inside the seeder, so
+ *     `db:seed --class=MessageTemplateSeeder` is covered too.
+ *  2. Wherever it does run, it only provisions a tenant that has NO template
+ *     row at all (`provisionDefaultsIfUnprovisioned()`). A tenant that has
+ *     any template, such as every tenant that existed before the 11 new
+ *     reminders, is left exactly as it is: it does not receive the new
+ *     reminders (that is the job of the dedicated, dry-run-first
+ *     `message-templates:provision-new-reminders` command) and a missing
+ *     original template is not recreated. Provisioning is insert-only, so an
+ *     existing body is never overwritten either.
+ *
+ * New tenants do not depend on this seeder: registration provisions all 18
+ * templates itself (`AuthController`, through
+ * `MessageTemplateService::provisionDefaults()`), including in production.
  *
  * Resolves `MessageTemplateService` via the `app()` helper rather than
  * constructor injection: `ProductionReadinessTest` deliberately
@@ -32,8 +43,20 @@ class MessageTemplateSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->environment('production')) {
+            // A warning, not an exception: a release hook running `db:seed` must still finish its other seeders.
+            $this->command?->warn('MessageTemplateSeeder skipped: message templates are never seeded in production. Existing tenants get the new reminders through `php artisan message-templates:provision-new-reminders` (dry run by default).');
+
+            return;
+        }
+
         $messageTemplates = app(MessageTemplateService::class);
 
-        Tenant::query()->each(fn (Tenant $tenant) => $messageTemplates->provisionDefaults($tenant));
+        // A block, not an arrow function: the callback of each() must not return a value, because each() stops
+        // iterating as soon as it returns false, and provisionDefaultsIfUnprovisioned() returns false for every tenant
+        // that already has templates (which would skip all the tenants after it).
+        Tenant::query()->each(function (Tenant $tenant) use ($messageTemplates) {
+            $messageTemplates->provisionDefaultsIfUnprovisioned($tenant);
+        });
     }
 }

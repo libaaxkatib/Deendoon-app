@@ -144,6 +144,25 @@ void main() {
       expect(template.name, 'Friendly Reminder');
       expect(template.channel, 'whatsapp');
       expect(template.body, contains('{customer_name}'));
+      // An older API response has no sort_order.
+      expect(template.sortOrder, isNull);
+    });
+
+    test('parses the sort_order the API sends (the approved sequence)', () {
+      Map<String, dynamic> json(Object? sortOrder) => {
+        'id': '01TPL',
+        'name': 'Fourth Reminder',
+        'channel': 'sms',
+        'body': 'Walaal {customer_name},',
+        'sort_order': sortOrder,
+        'created_at': '2026-07-01T00:00:00.000000Z',
+        'updated_at': '2026-07-01T00:00:00.000000Z',
+      };
+
+      expect(MessageTemplate.fromJson(json(40)).sortOrder, 40);
+      expect(MessageTemplate.fromJson(json(40.0)).sortOrder, 40);
+      // A template outside the sequence is sent with a null sort_order.
+      expect(MessageTemplate.fromJson(json(null)).sortOrder, isNull);
     });
   });
 

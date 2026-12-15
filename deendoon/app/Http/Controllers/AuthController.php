@@ -79,9 +79,12 @@ class AuthController extends Controller
                 'business_name' => $request->validated('business_name'),
             ]);
 
-            // Backend Completion Audit (Phase 1): provision the 7 approved
-            // default reminder templates for every new tenant, closing the
-            // gap where only tenants seeded before this fix had them.
+            // Backend Completion Audit (Phase 1): provision the approved
+            // default reminder templates (all 18, in both channels: 36 rows)
+            // for every new tenant, closing the gap where only tenants
+            // seeded before this fix had them. This is the path every new
+            // tenant takes, in production too; it does not depend on the
+            // seeder, which is skipped in production.
             $this->messageTemplates->provisionDefaults($tenant);
 
             // Professional Collection Reference Data fix: provision the
