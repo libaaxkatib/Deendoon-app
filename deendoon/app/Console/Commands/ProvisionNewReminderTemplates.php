@@ -6,6 +6,7 @@ use App\Models\Tenant;
 use App\Services\MessageTemplateService;
 use Illuminate\Console\Command;
 use Illuminate\Database\QueryException;
+use PDOException;
 use Throwable;
 
 /**
@@ -23,7 +24,9 @@ use Throwable;
  *    then exits non-zero);
  *  - running it twice adds nothing the second time;
  *  - it reports tenant ids and counts only: no business name, customer data or
- *    message text is ever printed.
+ *    message text is ever printed. A failed tenant is reported by its id, the
+ *    exception class and, for a database error, the SQLSTATE code: never an
+ *    exception message, SQL, bound values or row contents.
  *
  * It is not scheduled and no migration or seeder calls it: someone has to run it.
  */
@@ -73,9 +76,7 @@ class ProvisionNewReminderTemplates extends Command
             } catch (Throwable $e) {
                 $failed[] = $tenant->id;
                 $rows[] = [$tenant->id, '-', '-', '-', '-', 'FAILED (rolled back): '.class_basename($e)];
-                // Never the SQL: a query exception's message carries the bound values (template text).
-                $reason = $e instanceof QueryException ? ($e->getPrevious()?->getMessage() ?? 'database error') : $e->getMessage();
-                $this->components->error("Tenant {$tenant->id} failed and was rolled back: ".class_basename($e).': '.mb_substr($reason, 0, 160));
+                $this->components->error("Tenant {$tenant->id} failed and was rolled back: ".$this->describeFailure($e));
 
                 continue;
             }
@@ -127,5 +128,33 @@ class ProvisionNewReminderTemplates extends Command
         $this->line('No existing row was updated, and no original template was recreated.');
 
         return $failed === [] ? self::SUCCESS : self::FAILURE;
+    }
+
+    /**
+     * What a failed tenant's line may say: the exception class and, for a database error, its SQLSTATE code, and
+     * nothing else. The message of a database error carries the SQL, the bound values (template text) and, on
+     * PostgreSQL, the failing row; the message of any other exception is not known to be free of data either, so
+     * no exception message is ever printed.
+     */
+    private function describeFailure(Throwable $e): string
+    {
+        $class = class_basename($e);
+
+        if (! $e instanceof QueryException) {
+            return "{$class} (details withheld)";
+        }
+
+        $sqlState = $this->sqlState($e);
+
+        return $sqlState === null ? "{$class} (database error)" : "{$class} (SQLSTATE {$sqlState})";
+    }
+
+    /** The five-character SQLSTATE of a database error, or null when the driver gave none (or something else). */
+    private function sqlState(QueryException $e): ?string
+    {
+        $previous = $e->getPrevious();
+        $state = $e->errorInfo[0] ?? ($previous instanceof PDOException ? ($previous->errorInfo[0] ?? null) : null);
+
+        return is_string($state) && preg_match('/^[0-9A-Z]{5}$/', $state) === 1 ? $state : null;
     }
 }

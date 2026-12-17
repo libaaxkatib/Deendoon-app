@@ -5,12 +5,17 @@ namespace Tests\Feature\ReminderTemplates;
 use App\Models\Tenant;
 use App\Services\MessageTemplateService;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use LogicException;
+use PDOException;
 use ReflectionMethod;
+use RuntimeException;
 use Tests\TestCase;
+use Throwable;
 
 /**
  * The 18-template collection (original seven + eleven new reminders, each in
@@ -417,13 +422,123 @@ class ReminderTemplateProvisioningTest extends TestCase
         $this->assertSame(1, $code);
         $this->assertStringContainsString($bad->id, $output);
         $this->assertStringContainsString('rolled back', $output);
-        $this->assertStringContainsString('simulated failure', $output);
+        $this->assertMatchesRegularExpression('/QueryException \(SQLSTATE [0-9A-Z]{5}\)/', $output, 'the class and the SQLSTATE code are reported');
+        $this->assertStringNotContainsString('simulated failure', $output, 'the database error text is never printed');
         $this->assertStringNotContainsString('Walaal', $output, 'a failure never prints message text or SQL');
         $this->assertStringNotContainsString('insert into', $output);
 
         $this->assertCount(36, $this->rows($good));
         $this->assertCount(14, $this->rows($bad), 'the failed tenant is exactly as it was: its earlier inserts were rolled back');
         $this->assertCount(36, $this->rows($alsoGood));
+    }
+
+    /** What a PostgreSQL error carries in its message, and must therefore never reach the console. */
+    private const LEAKY_VALUES = [
+        'SECRET-ROW-ID-01JABCDEFGHJKMNPQRSTVWXYZ0',
+        'Walaal SECRET BODY',
+        'Secret Business Name',
+        'insert into "message_templates"',
+        'duplicate key value',
+        'Failing row contains',
+        'DETAIL:',
+    ];
+
+    private function leakyQueryException(?array $errorInfo): QueryException
+    {
+        $pdo = new PDOException('SQLSTATE[23505]: Unique violation: 7 ERROR: duplicate key value violates unique constraint "x" DETAIL: Failing row contains (SECRET-ROW-ID-01JABCDEFGHJKMNPQRSTVWXYZ0, Fourth Reminder, whatsapp, Walaal SECRET BODY, Secret Business Name).');
+        $pdo->errorInfo = $errorInfo;
+
+        return new QueryException('testing', 'insert into "message_templates" ("body") values (?)', ['Walaal SECRET BODY'], $pdo);
+    }
+
+    /**
+     * Makes provisioning throw `$exception` for one tenant (before it writes anything) and behave normally for all the others.
+     */
+    private function failProvisioningFor(Tenant $tenant, Throwable $exception): void
+    {
+        $this->partialMock(MessageTemplateService::class, function ($mock) use ($tenant, $exception) {
+            $mock->shouldReceive('provisionNewReminders')->withArgs(fn (Tenant $t) => $t->id === $tenant->id)->andThrow($exception);
+            $mock->shouldReceive('provisionNewReminders')->passthru();
+        });
+    }
+
+    private function assertNothingLeaked(string $output): void
+    {
+        foreach (self::LEAKY_VALUES as $value) {
+            $this->assertStringNotContainsString($value, $output, "the console output must not contain [{$value}]");
+        }
+    }
+
+    public function test_a_database_error_is_reported_by_class_and_sqlstate_only(): void
+    {
+        $good = $this->existingTenant('Good Co');
+        $bad = $this->existingTenant('Secret Business Name');
+        $this->failProvisioningFor($bad, $this->leakyQueryException(['23505', 7, 'ERROR: duplicate key value violates unique constraint "x"']));
+
+        [$code, $output] = $this->runCommand(['--apply' => true]);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString("Tenant {$bad->id} failed and was rolled back: QueryException (SQLSTATE 23505)", $output);
+        $this->assertStringContainsString('FAILED (rolled back): QueryException', $output);
+        $this->assertNothingLeaked($output);
+        $this->assertCount(36, $this->rows($good), 'the next tenant still carries on');
+        $this->assertCount(14, $this->rows($bad));
+    }
+
+    public function test_the_sqlstate_is_also_found_on_the_underlying_driver_exception(): void
+    {
+        $bad = $this->existingTenant('Bad Co');
+        $exception = $this->leakyQueryException(null);
+        // errorInfo not copied onto the QueryException, only present on the PDOException it wraps.
+        $exception->errorInfo = null;
+        $exception->getPrevious()->errorInfo = ['40001', 7, 'ERROR: could not serialize access'];
+        $this->failProvisioningFor($bad, $exception);
+
+        [, $output] = $this->runCommand(['--apply' => true]);
+
+        $this->assertStringContainsString('QueryException (SQLSTATE 40001)', $output);
+        $this->assertNothingLeaked($output);
+    }
+
+    public function test_a_database_error_without_a_usable_sqlstate_is_reported_generically(): void
+    {
+        foreach ([null, [], ['', 7, 'x'], ['Walaal SECRET BODY', 7, 'x'], ['2350', 7, 'x'], ['23505x', 7, 'x'], [23505, 7, 'x']] as $errorInfo) {
+            $bad = $this->existingTenant('Bad Co');
+            $this->failProvisioningFor($bad, $this->leakyQueryException($errorInfo));
+
+            [$code, $output] = $this->runCommand(['--apply' => true]);
+
+            $this->assertSame(1, $code);
+            $this->assertStringContainsString("Tenant {$bad->id} failed and was rolled back: QueryException (database error)", $output, json_encode($errorInfo));
+            $this->assertStringNotContainsString('SQLSTATE', $output, 'no SQLSTATE is invented');
+            $this->assertNothingLeaked($output);
+
+            DB::table('message_templates')->delete();
+            Tenant::query()->delete();
+        }
+    }
+
+    public function test_other_exceptions_are_reported_by_class_only_and_their_message_is_never_printed(): void
+    {
+        $leaky = 'failed for Secret Business Name: Walaal SECRET BODY at SECRET-ROW-ID-01JABCDEFGHJKMNPQRSTVWXYZ0';
+
+        foreach ([new RuntimeException($leaky), new LogicException($leaky), new PDOException($leaky)] as $exception) {
+            $bad = $this->existingTenant('Bad Co');
+            $good = $this->existingTenant('Good Co');
+            $this->failProvisioningFor($bad, $exception);
+
+            [$code, $output] = $this->runCommand(['--apply' => true]);
+
+            $this->assertSame(1, $code);
+            $this->assertStringContainsString("Tenant {$bad->id} failed and was rolled back: ".class_basename($exception).' (details withheld)', $output);
+            $this->assertNothingLeaked($output);
+            $this->assertStringNotContainsString('failed for', $output, 'the exception message is not printed');
+            $this->assertCount(14, $this->rows($bad));
+            $this->assertCount(36, $this->rows($good), 'the next tenant still carries on');
+
+            DB::table('message_templates')->delete();
+            Tenant::query()->delete();
+        }
     }
 
     public function test_the_tenant_option_limits_the_run_and_an_unknown_tenant_stops_it(): void
