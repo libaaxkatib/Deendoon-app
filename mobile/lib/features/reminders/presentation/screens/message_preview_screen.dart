@@ -13,13 +13,13 @@ import '../../data/reminder_repository.dart';
 import '../../domain/message_template.dart';
 import '../providers/reminder_detail_providers.dart';
 
-/// The approved V1 default template display order — the backend's
-/// `GET message-templates` sorts alphabetically (`orderBy('name')`, a
-/// reasonable general-purpose default for the endpoint itself), which
-/// doesn't match the documented chip order, so this screen re-sorts the
-/// fetched list rather than changing the backend's general-purpose
-/// ordering. Templates not in this list (e.g. a future custom template)
-/// sort after these seven, in whatever order the backend returned them.
+/// The original seven templates' display order. It is only the FALLBACK for
+/// an older backend that does not send `sort_order` (and so returns the
+/// templates alphabetically): when the API supplies `sort_order` — the
+/// approved sequence of all 18 templates — that order is used instead and
+/// this list is not consulted. Templates not in this list (e.g. a future
+/// custom template) sort after these seven, in whatever order the backend
+/// returned them.
 const _templateDisplayOrder = <String>[
   'First Reminder',
   'Second Reminder',
@@ -31,6 +31,26 @@ const _templateDisplayOrder = <String>[
 ];
 
 List<MessageTemplate> _sortedForDisplay(List<MessageTemplate> templates) {
+  // The backend sends the approved sequence as `sort_order`: use it. Templates
+  // without one (outside the sequence) go after, keeping the order the
+  // backend returned them in (the index makes the sort stable).
+  if (templates.any((template) => template.sortOrder != null)) {
+    final indexed = [
+      for (var i = 0; i < templates.length; i++) (templates[i], i),
+    ];
+    indexed.sort((a, b) {
+      final aOrder = a.$1.sortOrder;
+      final bOrder = b.$1.sortOrder;
+      if (aOrder == null && bOrder == null) return a.$2.compareTo(b.$2);
+      if (aOrder == null) return 1;
+      if (bOrder == null) return -1;
+      final byOrder = aOrder.compareTo(bOrder);
+      return byOrder != 0 ? byOrder : a.$2.compareTo(b.$2);
+    });
+    return [for (final entry in indexed) entry.$1];
+  }
+
+  // Older API response (no sort_order): the original seven-template order.
   final sorted = [...templates];
   sorted.sort((a, b) {
     final aIndex = _templateDisplayOrder.indexOf(a.name);

@@ -105,8 +105,14 @@ class RegisterTest extends TestCase
         $response->assertStatus(201);
 
         $tenant = Tenant::where('business_name', 'Asad Trading Co.')->firstOrFail();
-        // 7 approved default templates x 2 channels (whatsapp + sms).
-        $this->assertSame(14, MessageTemplate::where('tenant_id', $tenant->id)->count());
+        // 18 approved default templates (the original 7 + Fourth to Fourteenth Reminder) x 2 channels (whatsapp + sms).
+        $this->assertSame(36, MessageTemplate::where('tenant_id', $tenant->id)->count());
+        $this->assertSame(18, MessageTemplate::where('tenant_id', $tenant->id)->distinct()->count('name'));
+        foreach (['whatsapp', 'sms'] as $channel) {
+            foreach (['Fourth Reminder', 'Fourteenth Reminder', 'Last Reminder'] as $name) {
+                $this->assertDatabaseHas('message_templates', ['tenant_id' => $tenant->id, 'name' => $name, 'channel' => $channel]);
+            }
+        }
         $this->assertDatabaseHas('message_templates', [
             'tenant_id' => $tenant->id,
             'name' => 'First Reminder',
